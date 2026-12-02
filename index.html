@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>荷塘青蛙棋 3D</title>
+  <meta name="description" content="在 3D 荷塘裡玩青蛙過河與青蛙跳棋！支援 AI 智慧提示、日夜切換、手機平板與離線遊玩（PWA）。" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="color-scheme" content="dark" />
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="青蛙棋 3D" />
+
+  <!-- 社群分享預覽 -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="荷塘青蛙棋 3D" />
+  <meta property="og:description" content="3D 荷塘益智棋：青蛙過河 3對3、4對4 與 5×5 青蛙跳棋，內建 AI 解題提示。" />
+  <meta property="og:image" content="icons/icon-512.png" />
+
+  <!-- 字型 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="css/style.css" />
+
+  <!-- Three.js（ES Module，版本鎖定，Service Worker 會快取） -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" crossorigin />
+  <!-- Tone.js 音訊合成（失敗時遊戲自動改為無聲） -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js" defer></script>
+</head>
+<body>
+  <!-- 載入畫面 -->
+  <div id="loader" class="loader" role="status" aria-live="polite">
+    <div class="loader-frog" aria-hidden="true">🐸</div>
+    <div class="loader-title">荷塘青蛙棋 3D</div>
+    <div id="loader-msg" class="loader-msg">正在佈置荷塘…</div>
+    <div class="loader-bar"><span></span></div>
+  </div>
+
+  <!-- 3D 畫布 -->
+  <div id="canvas-container" aria-label="3D 荷塘場景：拖曳旋轉、滾輪或雙指縮放，點擊青蛙移動"></div>
+
+  <!-- ===== 上方介面 ===== -->
+  <header id="ui-top" class="ui-top">
+    <div class="top-row">
+      <div class="panel brand-bar">
+        <div class="brand">
+          <span class="logo" aria-hidden="true">🐸</span>
+          <div>
+            <h1>荷塘青蛙棋 3D</h1>
+            <p class="sub">拖曳旋轉・滾輪 / 雙指縮放・點擊互動</p>
+          </div>
+        </div>
+        <div class="segmented" role="group" aria-label="遊戲模式">
+          <button class="seg-btn" data-mode="classic3" aria-pressed="true"><span class="lg-only">經典 </span>3對3</button>
+          <button class="seg-btn" data-mode="advanced4" aria-pressed="false"><span class="lg-only">進階 </span>4對4</button>
+          <button class="seg-btn" data-mode="peg5x5" aria-pressed="false"><span class="lg-only">跳棋 </span>5×5</button>
+        </div>
+      </div>
+
+      <div class="panel hud">
+        <div class="hud-stat" title="目前步數">
+          <span class="label">步數</span>
+          <span id="hud-steps" class="num">0</span>
+          <span id="hud-best" class="hint-text">/ 最少 15</span>
+        </div>
+        <span class="divider" aria-hidden="true"></span>
+        <div class="hud-stat" title="遊戲時間">
+          <span aria-hidden="true">⏱</span>
+          <span id="hud-timer" class="num sky">00:00</span>
+        </div>
+        <span class="divider" aria-hidden="true"></span>
+        <div class="hud-actions">
+          <button id="btn-time-cycle" class="icon-btn amber" title="切換白天 / 黃昏 / 夜晚" aria-label="切換時段">
+            <span id="time-icon">☀️</span><span id="time-label" class="md-only">白天</span>
+          </button>
+          <button id="btn-audio" class="icon-btn emerald" title="音效開關 (M)" aria-label="音效開關" aria-pressed="true">🔊</button>
+          <button id="btn-help" class="icon-btn violet" title="玩法說明 (?)" aria-label="玩法說明">❔</button>
+          <button id="btn-toggle-dash" class="icon-btn sky" title="生態儀表板 (D)" aria-label="開關儀表板" aria-controls="dashboard-panel" aria-expanded="false">
+            <span aria-hidden="true">📊</span><span class="md-only">儀表板</span>
+          </button>
+          <button id="btn-install" class="icon-btn install" hidden title="安裝到主畫面 / 桌面">
+            <span aria-hidden="true">⬇️</span><span class="md-only">安裝</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <nav class="cam-bar" aria-label="快速視角">
+      <button data-cam="overview" class="chip primary">🌐 回到全景</button>
+      <button data-cam="board" class="chip">🎯 棋盤俯視</button>
+      <button data-cam="penguin" class="chip">🐧 企鵝特寫</button>
+      <button data-cam="koala" class="chip">🐨 無尾熊特寫</button>
+      <button data-cam="npc" class="chip">👴 人物互動</button>
+      <button data-cam="console" class="chip">🖥️ 3D 儀表台</button>
+    </nav>
+  </header>
+
+  <!-- ===== 生態與棋局儀表板（桌機：右側；手機：底部抽屜） ===== -->
+  <div id="sheet-backdrop" class="sheet-backdrop" hidden></div>
+  <aside id="dashboard-panel" class="panel dashboard" aria-label="荷塘智慧生態儀表板">
+    <div class="dash-head">
+      <h2>📡 荷塘智慧生態儀表板</h2>
+      <button id="btn-close-dash" class="close-btn" aria-label="關閉儀表板">✕</button>
+    </div>
+
+    <div class="gauges">
+      <div class="gauge">
+        <svg viewBox="0 0 80 50" aria-hidden="true">
+          <path d="M 10 42 A 30 30 0 0 1 70 42" class="gauge-track" />
+          <path id="gauge-rpm-arc" d="M 10 42 A 30 30 0 0 1 70 42" class="gauge-arc" stroke="#38bdf8" stroke-dasharray="94.2" stroke-dashoffset="47" />
+          <text id="gauge-rpm-val" x="40" y="42" fill="#e0f2fe">18</text>
+        </svg>
+        <div class="gauge-label">水車 RPM</div>
+      </div>
+      <div class="gauge">
+        <svg viewBox="0 0 80 50" aria-hidden="true">
+          <path d="M 10 42 A 30 30 0 0 1 70 42" class="gauge-track" />
+          <path id="gauge-wind-arc" d="M 10 42 A 30 30 0 0 1 70 42" class="gauge-arc" stroke="#34d399" stroke-dasharray="94.2" stroke-dashoffset="55" />
+          <text id="gauge-wind-val" x="40" y="42" fill="#d1fae5">3.2</text>
+        </svg>
+        <div class="gauge-label">微風 m/s</div>
+      </div>
+      <div class="gauge">
+        <svg viewBox="0 0 80 50" aria-hidden="true">
+          <path d="M 10 42 A 30 30 0 0 1 70 42" class="gauge-track" />
+          <path id="gauge-temp-arc" d="M 10 42 A 30 30 0 0 1 70 42" class="gauge-arc" stroke="#fbbf24" stroke-dasharray="94.2" stroke-dashoffset="35" />
+          <text id="gauge-temp-val" x="40" y="42" fill="#fef3c7">24°</text>
+        </svg>
+        <div class="gauge-label">池水溫度</div>
+      </div>
+    </div>
+
+    <section class="dash-card">
+      <label class="slider-row">
+        <span class="slider-head"><span>⚙️ 水車運轉轉速</span><b id="lbl-wheel" class="sky">1.0x</b></span>
+        <input id="slider-wheel" type="range" min="0" max="2.5" step="0.1" value="1.0" />
+      </label>
+      <label class="slider-row">
+        <span class="slider-head"><span>🍃 荷塘微風強度</span><b id="lbl-wind" class="emerald">1.0x</b></span>
+        <input id="slider-wind" type="range" min="0.2" max="2.5" step="0.1" value="1.0" />
+      </label>
+      <div class="row-between">
+        <span>🌊 環境水聲與微風</span>
+        <button id="btn-ambient" class="pill on" aria-pressed="true">開啟中</button>
+      </div>
+    </section>
+
+    <section class="dash-card">
+      <div class="row-between small">
+        <span>🎵 即時音訊頻譜</span>
+        <span id="audio-status" class="amber">點擊畫面啟用</span>
+      </div>
+      <div id="spectrum-bars" class="spectrum" aria-hidden="true"></div>
+    </section>
+
+    <section class="dash-card">
+      <div class="row-between small">
+        <span>⚡ 青蛙跳躍活力值</span>
+        <b id="lbl-energy" class="amber">100%</b>
+      </div>
+      <div class="meter"><div id="bar-energy" style="width:100%"></div></div>
+      <div class="stat-grid">
+        <div><span>🐾 動物互動</span><b id="stat-animal" class="pink">0</b></div>
+        <div><span>💬 人物對話</span><b id="stat-npc" class="amber">0</b></div>
+      </div>
+    </section>
+
+    <section class="dash-card">
+      <div class="row-between small"><span>🏅 個人最佳紀錄</span><button id="btn-clear-records" class="link-btn">清除</button></div>
+      <ul id="records" class="records"></ul>
+    </section>
+  </aside>
+
+  <!-- ===== 下方介面 ===== -->
+  <footer id="ui-bottom" class="ui-bottom">
+    <div id="dialogue-box" class="panel dialogue">
+      <div id="dlg-avatar" class="avatar" aria-hidden="true">👴</div>
+      <div class="dlg-body">
+        <div id="dlg-name" class="dlg-name">棋藝老爺爺</div>
+        <div id="dlg-text" class="dlg-text" aria-live="polite">歡迎來到荷塘青蛙棋！點擊發亮的青蛙讓牠跳到空荷葉上，也可以點點看企鵝、無尾熊與水車喔！</div>
+      </div>
+    </div>
+
+    <div class="panel controls">
+      <button id="btn-undo" class="ctrl undo" title="悔棋 (U / Ctrl+Z)">↩️ <span>悔棋</span></button>
+      <button id="btn-hint" class="ctrl hint" title="AI 智慧提示 (H)">💡 <span><span class="lg-only">AI </span>提示</span></button>
+      <button id="btn-reset" class="ctrl reset" title="重新開始 (R)">🔄 <span><span class="lg-only">重新</span>開始</span></button>
+    </div>
+  </footer>
+
+  <!-- ===== 過關視窗 ===== -->
+  <div id="victory-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="vic-title">
+    <div class="panel modal-card victory">
+      <div class="big-emoji" aria-hidden="true">👑🐸🎉</div>
+      <h2 id="vic-title">恭喜過關！</h2>
+      <p id="victory-desc">你成功完成了荷塘青蛙棋挑戰！</p>
+      <div id="vic-record" class="new-record" hidden>🏅 刷新個人最佳紀錄！</div>
+      <div class="vic-stats">
+        <div><span>總步數</span><b id="vic-steps" class="emerald">15</b></div>
+        <div><span>耗時</span><b id="vic-time" class="sky">00:45</b></div>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-vic-replay" class="btn primary">再玩一次</button>
+        <button id="btn-vic-next" class="btn secondary">下一關</button>
+        <button id="btn-vic-close" class="btn ghost">欣賞荷塘</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 玩法說明 ===== -->
+  <div id="help-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <div class="panel modal-card help">
+      <div class="dash-head">
+        <h2 id="help-title">📖 玩法說明</h2>
+        <button class="close-btn" data-close="help-modal" aria-label="關閉">✕</button>
+      </div>
+      <h3>🐸 青蛙過河（3對3 / 4對4）</h3>
+      <ul>
+        <li>綠蛙只能<strong>往右</strong>，橘蛙只能<strong>往左</strong>，不能後退。</li>
+        <li>每次可前進一格到空荷葉，或<strong>跳過一隻青蛙</strong>落到空荷葉。</li>
+        <li>讓兩隊青蛙完全交換位置就過關！最少步數：3對3 是 15 步、4對4 是 24 步。</li>
+      </ul>
+      <h3>🪷 荷塘跳棋（5×5）</h3>
+      <ul>
+        <li>青蛙可往 8 個方向跳過相鄰的青蛙，被跳過的青蛙會跳回池塘。</li>
+        <li>有多個落點時，荷葉會發藍光，點選目標荷葉即可。</li>
+        <li>最後只剩 <strong>1 隻</strong>青蛙就是荷塘棋聖！</li>
+      </ul>
+      <h3>⌨️ 快捷鍵</h3>
+      <div class="kbd-grid">
+        <span><kbd>H</kbd> 提示</span><span><kbd>U</kbd> 悔棋</span><span><kbd>R</kbd> 重來</span>
+        <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 換模式</span><span><kbd>D</kbd> 儀表板</span><span><kbd>M</kbd> 靜音</span>
+        <span><kbd>N</kbd> 日夜</span><span><kbd>V</kbd> 全景</span><span><kbd>Esc</kbd> 關閉</span>
+      </div>
+      <p id="ios-install-tip" class="ios-tip" hidden>📱 iPhone / iPad：點 Safari 的「分享」→「加入主畫面」，就能像 App 一樣全螢幕、離線遊玩。</p>
+      <button class="btn primary full" data-close="help-modal">開始遊戲</button>
+    </div>
+  </div>
+
+  <!-- 提示訊息 -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+    <span id="toast-text"></span>
+    <button id="toast-action" class="toast-action" hidden></button>
+  </div>
+
+  <noscript><div class="noscript">此遊戲需要啟用 JavaScript 才能執行。</div></noscript>
+
+  <!-- 載入逾時保護：網路中斷或瀏覽器不支援 ES Module 時給出提示 -->
+  <script>
+    window.setTimeout(function () {
+      if (window.__frogReady) return;
+      var m = document.getElementById('loader-msg');
+      if (m) m.innerHTML = '載入時間比預期久…<br>請確認網路連線，或改用最新版 Chrome / Edge / Safari。';
+    }, 15000);
+  </script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

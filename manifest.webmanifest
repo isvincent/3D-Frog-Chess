@@ -1,0 +1,27 @@
+{
+  "id": "./",
+  "name": "荷塘青蛙棋 3D",
+  "short_name": "青蛙棋 3D",
+  "description": "在 3D 荷塘裡玩青蛙過河與青蛙跳棋，內建 AI 智慧提示，可離線遊玩。",
+  "lang": "zh-Hant",
+  "dir": "ltr",
+  "start_url": "./?source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "categories": ["games", "education", "kids"],
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "經典 3對3", "url": "./?mode=classic3", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "進階 4對4", "url": "./?mode=advanced4", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "荷塘跳棋 5×5", "url": "./?mode=peg5x5", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
